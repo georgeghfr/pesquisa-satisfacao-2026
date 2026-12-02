@@ -113,6 +113,43 @@ def norm_txt(v):
     return "" if s.lower() in {"none", "nan"} else s
 
 
+def formatar_parecer_texto(texto: str) -> str:
+    """Quebra o parecer corrido em linhas estruturadas para renderização em parágrafos."""
+    s = norm_txt(texto)
+    if not s:
+        return ""
+
+    # Remove aspas externas que envolvem o texto inteiro, se houver
+    if (s.startswith('"') and s.endswith('"')) or (
+        s.startswith("“") and s.endswith("”")
+    ):
+        s = s[1:-1].strip()
+
+    # Corrige ausência de espaço após ponto final seguida de maiúscula
+    s = re.sub(r"\.([A-ZÁÉÍÓÚÂÊÔÃÕÇ])", r". \1", s)
+
+    # Quebra antes de seções principais ("1) GESTÃO", "2) INFRAESTRUTURA", "3) PEDAGÓGICO")
+    s = re.sub(r"\s+(?=\d+\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,})", "\n", s)
+
+    # Quebra antes de subitens numerados ("1.1 ...", "2.2 ...", "3.8 ...")
+    s = re.sub(r"\s+(?=\d+\.\d+\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", "\n", s)
+
+    # Quebra antes de citações iniciadas por aspas curvas ou retas (ex.: “O Curso...)
+    s = re.sub(r'\s+(?=[“"][A-ZÁÉÍÓÚÂÊÔÃÕÇ])', "\n", s)
+
+    linhas_unicas: list[str] = []
+    vistos: set[str] = set()
+
+    for linha in s.split("\n"):
+        linha = linha.strip()
+        if not linha or linha in vistos:
+            continue
+        vistos.add(linha)
+        linhas_unicas.append(linha)
+
+    return "\n".join(linhas_unicas)
+
+
 def parse_num(v):
     if v is None or isinstance(v, bool):
         return None
@@ -403,7 +440,7 @@ def ler_informacoes_xlsx(caminho: Path):
         edicao = norm_txt(get_col(r, "edicao", "versao"))
         periodo = limpar_periodo(get_col(r, "periodo", "local"))
         coord = norm_txt(get_col(r, "coordenador"))
-        parecer = norm_txt(get_col(r, "parecer"))
+        parecer = formatar_parecer_texto(get_col(r, "parecer"))
         sigla = chave.split("_")[0]
 
         dados[chave] = {
@@ -742,7 +779,9 @@ def mesclar_info(base_json: dict, planilha_item: dict, tipo: str = "P"):
             val = norm_txt(planilha_item.get(campo))
             if val:
                 item[campo] = val
-        item["parecer"] = norm_txt(planilha_item.get("parecer"))
+        parecer_val = norm_txt(planilha_item.get("parecer"))
+        if parecer_val:
+            item["parecer"] = formatar_parecer_texto(parecer_val)
         coord_plan = norm_txt(
             (planilha_item.get("coordenacao") or {}).get("Coordenação Técnica")
         )

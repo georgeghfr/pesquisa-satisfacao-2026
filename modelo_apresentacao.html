@@ -1,12 +1,12 @@
 <!doctype html>
 <!--
   Notas de design (SKILL (1).md = estrutura/paleta/títulos; SKILL.md = números/escalas/cor semântica):
-  - Deck com espinha: capa, roteiro, divisores de seção, resumo com ações, apêndice.
-  - Título = achado calculado do dado; escopo, pergunta e n ficam no subtítulo.
-  - Cor: azul para o que está bem, âmbar/vermelho só para o que pede atenção, cinza para "não observado".
-  - Gráficos de barras são HTML/CSS próprios (sem charts-lib); os de notas vêm do script como SVG.
-  - Base pequena (n < SMALL_N) não vira percentual grande: aparece "x de y" e o aviso.
-  - Sem __DRAFT__ (modo normal) slides vazios são omitidos; com --rascunho aparecem como "A preencher".
+- Deck com espinha: capa, roteiro, divisores de seção, resumo com ações, apêndice.
+- Título = achado calculado do dado; escopo, pergunta e n ficam no subtítulo.
+- Cor: azul para o que está bem, âmbar/vermelho só para o que pede atenção, cinza para "não observado".
+- Gráficos de barras são HTML/CSS próprios (sem charts-lib); os de notas vêm do script como SVG.
+- Base pequena (n < SMALL_N) não vira percentual grande: aparece "x de y" e o aviso.
+- Sem __DRAFT__ (modo normal) slides vazios são omitidos; com --rascunho aparecem como "A preencher".
 -->
 <html lang="pt-BR">
   <head>
@@ -195,6 +195,46 @@
       .wn {
         color: var(--warmtx);
         font-weight: 700;
+      }
+
+      /* ---------- parecer da coordenação técnica ---------- */
+      .parecer-box {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 0.25rem 0.4rem 0.6rem 0;
+        max-width: 82ch;
+      }
+      .parecer-sec {
+        margin: 1rem 0 0.4rem;
+        padding-bottom: 0.2rem;
+        font-size: 0.96rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--navy);
+        border-bottom: 1px solid var(--tr);
+      }
+      .parecer-sec:first-child {
+        margin-top: 0;
+      }
+      .parecer-p {
+        margin: 0 0 0.65rem;
+        font-size: 1.02rem;
+        line-height: 1.5;
+        text-align: justify;
+        text-indent: 1.6em;
+      }
+      .parecer-cit {
+        margin: 0.85rem 0 0.7rem;
+        padding: 0.75rem 1.05rem;
+        font-size: 0.98rem;
+        line-height: 1.5;
+        text-align: justify;
+        background: var(--bg2);
+        border: 1px solid var(--tr);
+        border-left: 4px solid var(--ac);
+        border-radius: 8px;
       }
 
       /* ---------- barras e linhas de ranking ---------- */
@@ -1490,22 +1530,43 @@
         return out;
       }
 
+      function parecerLinhaHTML(linhaRaw) {
+        const linha = String(linhaRaw || "").trim();
+        if (!linha) return "";
+
+        if (/^\d+\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]+$/.test(linha)) {
+          return `<div class="parecer-sec">${esc(linha)}</div>`;
+        }
+
+        if (/^[“"]/.test(linha)) {
+          return `<div class="parecer-cit">${esc(linha)}</div>`;
+        }
+
+        const matchSub = linha.match(/^(\d+\.\d+\s+[^:]+:)(.*)$/);
+        if (matchSub) {
+          return `<p class="parecer-p"><strong>${esc(matchSub[1])}</strong>${esc(matchSub[2])}</p>`;
+        }
+
+        return `<p class="parecer-p">${esc(linha)}</p>`;
+      }
+
       function parecerSlides(I, sg) {
-        const PP = pagesOf(
-          Array.isArray(I.parecer)
-            ? I.parecer
-            : String(I.parecer || "")
-                .split(/\n+/)
-                .filter((x) => x.trim()),
-          1500,
-        );
-        if (!PP.length)
+        const linhas = Array.isArray(I.parecer)
+          ? I.parecer
+          : String(I.parecer || "")
+              .split(/\n+/)
+              .map((x) => x.trim())
+              .filter(Boolean);
+
+        if (!linhas.length)
           return [
             `<div class="sec">Curso ${esc(sg)}</div><h2>Parecer da Coordenação Técnica</h2><p class="sub">Sem Parecer da Coordenação Técnica</p>`,
           ];
+
+        const PP = pagesOf(linhas, 1500);
         return PP.map(
           (p, i, A) =>
-            `<div class="sec">Curso ${esc(sg)}${A.length > 1 ? " · " + (i + 1) + "/" + A.length : ""}</div><h2>Parecer da Coordenação Técnica</h2><ul class="ul2">${p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`,
+            `<div class="sec">Curso ${esc(sg)}${A.length > 1 ? " · " + (i + 1) + "/" + A.length : ""}</div><h2>Parecer da Coordenação Técnica</h2><div class="parecer-box">${p.map(parecerLinhaHTML).join("")}</div>`,
         );
       }
 
